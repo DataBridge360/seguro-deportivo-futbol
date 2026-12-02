@@ -29,6 +29,8 @@ export default function TimePicker({
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  // The picker is portaled to <body>, outside `ref`: taps inside it must not count as outside.
+  const panelRef = useRef<HTMLDivElement>(null)
 
   const [hour, minute] = value ? value.split(':') : ['12', '00']
   const selectedHour = hour || '12'
@@ -40,7 +42,8 @@ export default function TimePicker({
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      if (ref.current && !ref.current.contains(target) && !panelRef.current?.contains(target)) {
         setOpen(false)
       }
     }
@@ -56,7 +59,7 @@ export default function TimePicker({
   const picker = (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onMouseDown={() => setOpen(false)} />
-      <div className="relative w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl p-4">
+      <div ref={panelRef} className="relative w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-2xl p-4">
         <div className="flex items-center justify-between mb-4">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">Horario</p>
