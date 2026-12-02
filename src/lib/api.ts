@@ -459,7 +459,7 @@ export async function verifyPassword(password: string): Promise<void> {
 
 // Admin users API
 
-export type AdminUserRole = 'admin' | 'productor' | 'club' | 'jugador' | 'cantina' | 'developer'
+export type AdminUserRole = 'admin' | 'productor' | 'club' | 'jugador' | 'cantina' | 'developer' | 'verificador'
 export type AdminUserKind = 'staff' | 'jugador'
 
 export interface AdminManagedUser {
