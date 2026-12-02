@@ -38,7 +38,13 @@ export default function EntradaTicket({ evento, entrada, invitadoPor, onError }:
     if (!exportRef.current) return
     setDescargando(true)
     try {
-      const nombre = entrada.nombre.trim().replace(/\s+/g, '-').toLowerCase()
+      // Plain ASCII file name ("entrada-ruben-flores"), like the club's invitation downloads.
+      const nombre = entrada.nombre
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .toLowerCase()
       await descargarInvitacion(exportRef.current, `entrada-${nombre || entrada.dni}`)
     } catch {
       onError('No se pudo descargar la entrada. Probá de nuevo.')
