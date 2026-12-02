@@ -7,7 +7,8 @@ import { matchesSearch } from '@/lib/utils'
 import { fmt } from '@/components/club/puntos/ui'
 import RecompensaModal from './RecompensaModal'
 import RewardImage from './RewardImage'
-import ApoyarAviso from './ApoyarAviso'
+// Hidden for feature/fiesta (S1): "Apoyá a tu equipo" disabled; restore by uncommenting.
+// import ApoyarAviso from './ApoyarAviso'
 
 const chipCls =
   'inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-700 shadow-sm transition-transform active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -150,7 +151,8 @@ export default function PuntosHome() {
         </div>
       </div>
 
-      <ApoyarAviso />
+      {/* Hidden for feature/fiesta (S1): "Apoyá a tu equipo" disabled; restore by uncommenting. */}
+      {/* <ApoyarAviso /> */}
 
       <label className="relative block">
         <span className="sr-only">Buscar una recompensa</span>

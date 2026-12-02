@@ -147,7 +147,10 @@ function JugadorDashboard() {
     featured?: boolean
     onClick?: () => void
   }[] = [
-    { icon: 'emoji_events', label: 'Apoyá a tu equipo', tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400', href: '/dashboard/jugador/puntos/equipos', featured: true },
+    // Hidden for feature/fiesta (S1): "Apoyá a tu equipo" disabled; restore by uncommenting.
+    // { icon: 'emoji_events', label: 'Apoyá a tu equipo', tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400', href: '/dashboard/jugador/puntos/equipos', featured: true },
+    // feature/fiesta (S2): Eventos replaces the "Apoyá a tu equipo" tile.
+    { icon: 'celebration', label: 'Eventos', tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400', href: '/dashboard/jugador/eventos', featured: true },
     { icon: 'confirmation_number', label: 'Cupones', tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400', href: '/dashboard/jugador/cupones' },
     { icon: 'health_and_safety', label: 'Pedir seguro', tint: 'bg-green-100 text-green-600 dark:bg-green-500/20 dark:text-green-400', href: WHATSAPP_SEGURO_URL, external: true },
     { icon: 'stars', label: 'Puntos', tint: 'bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300', href: '/dashboard/jugador/puntos' },
