@@ -242,8 +242,13 @@ export const getInscripcionesEvento = (id: string, filtro: InscripcionesFiltro =
   if (search) q.set('search', search)
   return data<InscripcionStaff[]>(`/eventos/club/${id}/inscripciones?${q}`)
 }
-export const confirmarInscripcion = (eventoId: string, inscId: string) =>
-  data<InscripcionStaff>(`/eventos/club/${eventoId}/inscripciones/${inscId}/confirmar`, post())
+/** How the club got paid when nobody reported a transfer (S35). */
+export type MedioPago = 'efectivo' | 'transferencia'
+export const confirmarInscripcion = (eventoId: string, inscId: string, medio?: MedioPago) =>
+  data<InscripcionStaff>(
+    `/eventos/club/${eventoId}/inscripciones/${inscId}/confirmar`,
+    post(medio ? { medio } : undefined)
+  )
 export const rechazarInscripcion = (eventoId: string, inscId: string) =>
   data<InscripcionStaff>(`/eventos/club/${eventoId}/inscripciones/${inscId}/rechazar`, post())
 export const agregarInvitado = (eventoId: string, body: { dni: string; nombre: string; invitado_por?: string }) =>

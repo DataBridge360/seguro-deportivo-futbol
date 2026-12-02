@@ -5,12 +5,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PageTabs, { type PageTab } from '@/components/ui/PageTabs'
 import SafeImage from '@/components/ui/SafeImage'
-import InvitacionCard, { descargarInvitacion, formatFechaEvento, formatHoraEvento } from '@/components/eventos/InvitacionCard'
+import InvitacionCard, { crearPdfInvitaciones, formatFechaEvento, formatHoraEvento } from '@/components/eventos/InvitacionCard'
 import {
   ConfirmModal,
   EmptyState,
   ErrorNote,
   ListSkeleton,
+  Modal,
   Spinner,
   compactPrimaryBtnCls,
   compactSecondaryBtnCls,
@@ -18,6 +19,8 @@ import {
   formatDateTime,
   iconDangerBtnCls,
   inputCls,
+  primaryBtnCls,
+  secondaryBtnCls,
 } from '@/components/club/puntos/ui'
 import {
   confirmarInscripcion,
@@ -29,9 +32,21 @@ import {
   type Evento,
   type InscripcionStaff,
   type InscripcionesFiltro,
+  type MedioPago,
 } from '@/lib/eventosApi'
 import AgregarInvitadoModal from './AgregarInvitadoModal'
-import { EVENTOS_BASE, estadoBadge, formatHoraIso, formatMonto, formatPesos, invitacionFileName, tipoLabel, waitForImages } from './shared'
+import {
+  EVENTOS_BASE,
+  estadoBadge,
+  formatHoraIso,
+  formatMonto,
+  formatPesos,
+  invitacionFileName,
+  invitacionesFileName,
+  origenPago,
+  tipoLabel,
+  waitForImages,
+} from './shared'
 
 type Filtro = Extract<InscripcionesFiltro, 'todos' | 'jugadores' | 'acompanantes' | 'generales' | 'pagados' | 'no_pagados' | 'por_revisar'>
 
@@ -76,11 +91,86 @@ interface RowProps {
   downloading: boolean
   onConfirmar: () => void
   onRechazar: () => void
+  onMarcarPagado: () => void
   onDescargar: () => void
 }
 
-function InscripcionItem({ insc, busy, downloading, onConfirmar, onRechazar, onDescargar }: RowProps) {
+const MEDIOS: { id: MedioPago; label: string; icon: string }[] = [
+  { id: 'efectivo', label: 'Efectivo', icon: 'payments' },
+  { id: 'transferencia', label: 'Transferencia', icon: 'account_balance' },
+]
+
+/** Mark a ticket as paid without a reported transfer, e.g. cash at the club (S35). */
+function MarcarPagadoModal({
+  insc,
+  busy,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  insc: InscripcionStaff
+  busy: boolean
+  error: string
+  onConfirm: (medio: MedioPago) => void
+  onClose: () => void
+}) {
+  const [medio, setMedio] = useState<MedioPago>('efectivo')
+  return (
+    <Modal
+      title="¿Marcar como pagado?"
+      onClose={onClose}
+      busy={busy}
+      footer={
+        <>
+          <button type="button" onClick={onClose} disabled={busy} className={secondaryBtnCls}>
+            Cancelar
+          </button>
+          <button type="button" onClick={() => onConfirm(medio)} disabled={busy} className={primaryBtnCls}>
+            {busy && <Spinner />}
+            Confirmar pago
+          </button>
+        </>
+      }
+    >
+      <p className="text-base text-slate-700 dark:text-slate-200">
+        {insc.nombre} · {formatPesos(insc.monto)}. Su entrada queda confirmada.
+      </p>
+      <fieldset className="mt-4">
+        <legend className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-300">¿Cómo pagó?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {MEDIOS.map(m => (
+            <label
+              key={m.id}
+              className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 text-base font-bold transition-colors ${
+                medio === m.id
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-slate-200 text-slate-600 dark:border-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <input
+                type="radio"
+                name="medio-pago"
+                value={m.id}
+                checked={medio === m.id}
+                onChange={() => setMedio(m.id)}
+                className="sr-only"
+              />
+              <span className="material-symbols-outlined text-xl" aria-hidden>
+                {m.icon}
+              </span>
+              {m.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <ErrorNote message={error} />
+    </Modal>
+  )
+}
+
+function InscripcionItem({ insc, busy, downloading, onConfirmar, onRechazar, onMarcarPagado, onDescargar }: RowProps) {
   const badge = estadoBadge[insc.estado]
+  const origen = origenPago(insc)
   return (
     <li className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
       <div className="flex items-start gap-3">
@@ -104,19 +194,36 @@ function InscripcionItem({ insc, busy, downloading, onConfirmar, onRechazar, onD
               Ingresó {formatHoraIso(insc.ingresado_at)}
             </p>
           )}
+          {origen && (
+            <p className="mt-0.5 inline-flex items-center gap-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+              <span className="material-symbols-outlined text-base" aria-hidden>
+                paid
+              </span>
+              {origen}
+            </p>
+          )}
         </div>
         {insc.estado === 'habilitado' && insc.qr && (
           <button
             type="button"
             onClick={onDescargar}
             disabled={downloading}
-            aria-label={`Descargar invitación de ${insc.nombre}`}
+            aria-label={`Descargar invitación de ${insc.nombre} (PDF)`}
             className="flex size-11 shrink-0 items-center justify-center rounded-xl text-primary transition-colors hover:bg-primary/10 disabled:opacity-40"
           >
             <span className="material-symbols-outlined">download</span>
           </button>
         )}
       </div>
+
+      {insc.estado === 'pendiente_pago' && (
+        <div className="mt-3">
+          <button type="button" onClick={onMarcarPagado} disabled={busy} className={`${compactSecondaryBtnCls} w-full sm:w-auto`}>
+            <span className="material-symbols-outlined text-lg">price_check</span>
+            Marcar pagado
+          </button>
+        </div>
+      )}
 
       {insc.estado === 'pago_informado' && (
         <div className="mt-3 space-y-3 rounded-xl bg-amber-50 p-3 dark:bg-amber-500/10">
@@ -167,13 +274,14 @@ export default function EventoPanel({ id }: { id: string }) {
   const [actionError, setActionError] = useState('')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [rechazar, setRechazar] = useState<InscripcionStaff | null>(null)
+  const [marcarPagado, setMarcarPagado] = useState<InscripcionStaff | null>(null)
   const [modal, setModal] = useState<'agregar' | 'finalizar' | 'eliminar' | null>(null)
   const [modalBusy, setModalBusy] = useState(false)
   const [modalError, setModalError] = useState('')
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [printing, setPrinting] = useState<{ insc: InscripcionStaff; nonce: number } | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  const pending = useRef<{ resolve: () => void; reject: (e: unknown) => void } | null>(null)
+  const pending = useRef<{ resolve: (el: HTMLElement) => void; reject: (e: unknown) => void } | null>(null)
 
   const refresh = useCallback(() => setVersion(v => v + 1), [])
 
@@ -222,10 +330,8 @@ export default function EventoPanel({ id }: { id: string }) {
     return () => clearTimeout(t)
   }, [notice])
 
-  // Renders the requested invitation offscreen, then exports it as PNG.
+  // Renders the requested invitation offscreen and hands the element back once its images loaded.
   // Runs once per request (nonce); a background refresh of the event must not re-trigger it.
-  const tituloRef = useRef('')
-  tituloRef.current = evento?.titulo ?? ''
   useEffect(() => {
     const el = cardRef.current
     const p = pending.current
@@ -233,29 +339,31 @@ export default function EventoPanel({ id }: { id: string }) {
     ;(async () => {
       try {
         await waitForImages(el)
-        await descargarInvitacion(el, invitacionFileName({ titulo: tituloRef.current }, printing.insc))
-        p.resolve()
+        p.resolve(el)
       } catch (e) {
         p.reject(e)
       }
     })()
   }, [printing])
 
-  const renderAndDownload = (insc: InscripcionStaff) =>
-    new Promise<void>((resolve, reject) => {
+  const renderCard = (insc: InscripcionStaff) =>
+    new Promise<HTMLElement>((resolve, reject) => {
       pending.current = { resolve, reject }
       setPrinting({ insc, nonce: Date.now() })
     })
 
+  // One PDF for the whole selection, one page per invitation (S34).
   const descargar = async (targets: InscripcionStaff[]) => {
-    if (progress || targets.length === 0) return
+    if (progress || targets.length === 0 || !evento) return
     setActionError('')
     setProgress({ done: 0, total: targets.length })
     try {
+      const pdf = await crearPdfInvitaciones()
       for (let i = 0; i < targets.length; i++) {
-        await renderAndDownload(targets[i])
+        await pdf.agregar(await renderCard(targets[i]))
         setProgress({ done: i + 1, total: targets.length })
       }
+      pdf.guardar(targets.length === 1 ? invitacionFileName(evento, targets[0]) : invitacionesFileName(evento))
       setNotice(targets.length === 1 ? 'Invitación descargada' : `${targets.length} invitaciones descargadas`)
     } catch {
       setActionError('No se pudo descargar la invitación. Probá de nuevo.')
@@ -284,6 +392,7 @@ export default function EventoPanel({ id }: { id: string }) {
     if (modalBusy) return
     setModal(null)
     setRechazar(null)
+    setMarcarPagado(null)
     setModalError('')
   }
 
@@ -307,6 +416,15 @@ export default function EventoPanel({ id }: { id: string }) {
       setRechazar(null)
       refresh()
     }, 'No se pudo rechazar')
+
+  const handleMarcarPagado = (medio: MedioPago) =>
+    runModal(async () => {
+      if (!marcarPagado) return
+      await confirmarInscripcion(id, marcarPagado.id, medio)
+      setNotice(`${marcarPagado.nombre}: pagó ${medio === 'efectivo' ? 'en efectivo' : 'por transferencia'}`)
+      setMarcarPagado(null)
+      refresh()
+    }, 'No se pudo marcar como pagado')
 
   const handleFinalizar = () =>
     runModal(async () => {
@@ -511,6 +629,7 @@ export default function EventoPanel({ id }: { id: string }) {
                     downloading={!!progress}
                     onConfirmar={() => handleConfirmar(insc)}
                     onRechazar={() => setRechazar(insc)}
+                    onMarcarPagado={() => setMarcarPagado(insc)}
                     onDescargar={() => descargar([insc])}
                   />
                 ))}
@@ -520,7 +639,7 @@ export default function EventoPanel({ id }: { id: string }) {
         </PageTabs>
       </section>
 
-      {/* Offscreen invitation used only to export PNGs (S17) */}
+      {/* Offscreen invitation used only to export the PDFs (S17, S34) */}
       {printing && (
         <div aria-hidden style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>
           <InvitacionCard
@@ -573,6 +692,16 @@ export default function EventoPanel({ id }: { id: string }) {
           busy={modalBusy}
           error={modalError}
           onConfirm={handleEliminar}
+          onClose={closeModal}
+        />
+      )}
+
+      {marcarPagado && (
+        <MarcarPagadoModal
+          insc={marcarPagado}
+          busy={modalBusy}
+          error={modalError}
+          onConfirm={handleMarcarPagado}
           onClose={closeModal}
         />
       )}

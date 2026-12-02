@@ -13,10 +13,15 @@ interface SumarAcompananteProps {
   eventoId: string
   precioAcompanante: number
   onUpdated: (evento: EventoJugador) => void
+  /**
+   * Button sized for the top action row (S33): shares the row while closed,
+   * the search panel takes the full row width when open.
+   */
+  compact?: boolean
 }
 
 // Add one companion by exact DNI (S21, D3).
-export default function SumarAcompanante({ eventoId, precioAcompanante, onUpdated }: SumarAcompananteProps) {
+export default function SumarAcompanante({ eventoId, precioAcompanante, onUpdated, compact = false }: SumarAcompananteProps) {
   const [abierto, setAbierto] = useState(false)
   const [dni, setDni] = useState('')
   const [buscando, setBuscando] = useState(false)
@@ -57,7 +62,9 @@ export default function SumarAcompanante({ eventoId, precioAcompanante, onUpdate
     return (
       <button
         onClick={() => setAbierto(true)}
-        className="w-full min-h-[56px] flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 text-primary text-base font-bold transition-all active:scale-[0.98]"
+        className={`${
+          compact ? 'flex-1 min-w-[150px] min-h-[52px] rounded-xl px-3' : 'w-full min-h-[56px] rounded-2xl'
+        } flex items-center justify-center gap-2 border-2 border-dashed border-primary/40 bg-primary/5 text-primary text-base font-bold transition-all active:scale-[0.98]`}
       >
         <span className="material-symbols-outlined text-2xl">person_add</span>
         Sumar acompañante
@@ -69,7 +76,7 @@ export default function SumarAcompanante({ eventoId, precioAcompanante, onUpdate
     resultado?.encontrado ? `${resultado.nombre} ${resultado.apellido_inicial.replace(/\.$/, '')}.` : ''
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+    <div className="basis-full w-full rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-base font-bold text-slate-900 dark:text-white">
           <span className="material-symbols-outlined text-xl text-primary">person_add</span>

@@ -60,7 +60,24 @@ export function slugify(text: string): string {
 }
 
 export function invitacionFileName(evento: Pick<Evento, 'titulo'>, insc: Pick<InscripcionStaff, 'dni'>): string {
-  return `invitacion-${slugify(evento.titulo)}-${insc.dni}.png`
+  return `invitacion-${slugify(evento.titulo)}-${insc.dni}.pdf`
+}
+
+/** "Descargar todas": one PDF, one page per invitation (S34). */
+export function invitacionesFileName(evento: Pick<Evento, 'titulo'>): string {
+  return `invitaciones-${slugify(evento.titulo)}.pdf`
+}
+
+/** Labels the backend stores when the club marks an unreported payment (S35). */
+const ORIGEN_REGISTRADO_POR_CLUB: Record<string, string> = {
+  'Efectivo (registrado por el club)': 'Pagó en efectivo',
+  'Transferencia (registrada por el club)': 'Pagó por transferencia (marcado por el club)',
+}
+
+/** How a confirmed paid ticket was paid, for the panel rows (S35). */
+export function origenPago(insc: Pick<InscripcionStaff, 'estado' | 'monto' | 'pago_titular'>): string | null {
+  if (insc.estado !== 'habilitado' || insc.monto <= 0 || !insc.pago_titular) return null
+  return ORIGEN_REGISTRADO_POR_CLUB[insc.pago_titular] ?? `Transfirió a nombre de ${insc.pago_titular}`
 }
 
 /** Waits until every <img> inside the element finished loading (or failed). */

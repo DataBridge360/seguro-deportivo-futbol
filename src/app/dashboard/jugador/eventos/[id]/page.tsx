@@ -9,6 +9,7 @@ import { getEventoJugador, inscribirmeEvento, type EventoJugador } from '@/lib/e
 import { formatFechaEvento, formatHoraEvento } from '@/components/eventos/InvitacionCard'
 import EstadoBadge from '@/components/eventos/jugador/EstadoBadge'
 import EntradaTicket from '@/components/eventos/jugador/EntradaTicket'
+import DescargarEntrada from '@/components/eventos/jugador/DescargarEntrada'
 import PagoPendiente from '@/components/eventos/jugador/PagoPendiente'
 import SumarAcompanante from '@/components/eventos/jugador/SumarAcompanante'
 import ConfirmarAsistenciaModal from '@/components/eventos/jugador/ConfirmarAsistenciaModal'
@@ -105,6 +106,8 @@ export default function EventoJugadorDetallePage() {
   const soyAcompanante = mia?.tipo === 'acompanante'
   const miPrecio = mia ? Number(mia.monto) : evento.precio
   const puedeConfirmar = !mia ? evento.puede_inscribirse : mia.estado === 'pendiente_confirmacion'
+  const puedeDescargar = !!mia && mia.estado === 'habilitado' && !!mia.qr
+  const puedeSumar = !!mia && !acompanante && evento.puede_agregar_acompanante
 
   return (
     <div className="max-w-lg mx-auto pb-8 space-y-4">
@@ -148,6 +151,30 @@ export default function EventoJugadorDetallePage() {
               </span>
             </p>
           </div>
+
+          {/* Quick actions near the top, before the big ticket (S33) */}
+          {mia && (puedeDescargar || puedeSumar) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {puedeDescargar && (
+                <DescargarEntrada
+                  evento={evento}
+                  entrada={mia}
+                  invitadoPor={soyAcompanante ? evento.invitado_por_nombre : null}
+                  onError={showError}
+                  className="flex-1 min-w-[150px]"
+                />
+              )}
+              {puedeSumar && (
+                <SumarAcompanante
+                  eventoId={evento.id}
+                  precioAcompanante={evento.precio_acompanante}
+                  onUpdated={setEvento}
+                  compact
+                />
+              )}
+            </div>
+          )}
+
           {evento.descripcion && (
             <p className="mt-4 text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
               {evento.descripcion}
@@ -205,6 +232,7 @@ export default function EventoJugadorDetallePage() {
                 entrada={mia}
                 invitadoPor={soyAcompanante ? evento.invitado_por_nombre : null}
                 onError={showError}
+                descargable={false}
               />
             </>
           )}
@@ -239,10 +267,6 @@ export default function EventoJugadorDetallePage() {
             </>
           )}
         </section>
-      )}
-
-      {mia && !acompanante && evento.puede_agregar_acompanante && (
-        <SumarAcompanante eventoId={evento.id} precioAcompanante={evento.precio_acompanante} onUpdated={setEvento} />
       )}
 
       <ConfirmarAsistenciaModal

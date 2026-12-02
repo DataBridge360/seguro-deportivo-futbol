@@ -10,7 +10,7 @@ import type { InscripcionEstado, InscripcionTipo } from '@/lib/eventosApi'
 // shows the pending state instead.
 //
 // Fixed 9:16 layout (360×640 CSS px) so the club's background crop (same
-// aspect) matches and the downloaded PNG looks the same on every device.
+// aspect) matches and the downloaded PDF looks the same on every device.
 
 export const INVITACION_ASPECT = 9 / 16
 export const INVITACION_FONDO_SIZE = { width: 1080, height: 1920 }
@@ -105,12 +105,52 @@ const InvitacionCard = forwardRef<HTMLDivElement, InvitacionCardProps>(function 
 
 export default InvitacionCard
 
-/** Renders a card element to PNG and downloads it (same html2canvas approach as the team PDFs). */
+/** PDF page in mm with the card's 9:16 aspect; the card image fills it edge to edge (S34). */
+export const INVITACION_PDF_PAGE = { width: 90, height: 160 }
+
+export interface InvitacionesPdf {
+  /** Captures a rendered card element as a new page. */
+  agregar: (el: HTMLElement) => Promise<void>
+  /** Downloads the PDF (adds `.pdf` when missing). */
+  guardar: (fileName: string) => void
+}
+
+function pdfFileName(fileName: string): string {
+  return fileName.replace(/\.(png|pdf)$/i, '') + '.pdf'
+}
+
+/**
+ * Builds one PDF with one page per invitation (S34), with the same
+ * html2canvas approach as the team PDFs. Cards are added one by one so the
+ * club panel can render them offscreen in sequence.
+ */
+export async function crearPdfInvitaciones(): Promise<InvitacionesPdf> {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
+  const { width, height } = INVITACION_PDF_PAGE
+  const pdf = new jsPDF({ unit: 'mm', format: [width, height], orientation: 'portrait' })
+  let pages = 0
+  return {
+    async agregar(el) {
+      // Same dark background as the card so the rounded corners blend in.
+      const canvas = await html2canvas(el, { scale: 3, useCORS: true, backgroundColor: '#0f172a' })
+      if (pages > 0) pdf.addPage([width, height], 'portrait')
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, width, height)
+      pages++
+    },
+    guardar(fileName) {
+      pdf.save(pdfFileName(fileName))
+    },
+  }
+}
+
+/** Downloads several rendered cards as a single multi-page PDF (S34). */
+export async function descargarInvitacionesPdf(els: HTMLElement[], fileName: string): Promise<void> {
+  const pdf = await crearPdfInvitaciones()
+  for (const el of els) await pdf.agregar(el)
+  pdf.guardar(fileName)
+}
+
+/** Downloads one rendered card as a one-page PDF (S34). */
 export async function descargarInvitacion(el: HTMLElement, fileName: string): Promise<void> {
-  const html2canvas = (await import('html2canvas')).default
-  const canvas = await html2canvas(el, { scale: 3, useCORS: true, backgroundColor: null })
-  const link = document.createElement('a')
-  link.download = fileName.endsWith('.png') ? fileName : `${fileName}.png`
-  link.href = canvas.toDataURL('image/png')
-  link.click()
+  await descargarInvitacionesPdf([el], fileName)
 }
