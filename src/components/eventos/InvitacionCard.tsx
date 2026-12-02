@@ -65,7 +65,7 @@ const InvitacionCard = forwardRef<HTMLDivElement, InvitacionCardProps>(function 
       style={{ width: 360, height: 640 }}
     >
       {fondoUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- html2canvas needs a plain <img> with CORS
+        // html2canvas needs a plain <img> with CORS (not next/image)
         <img src={fondoUrl} alt="" crossOrigin="anonymous" className="absolute inset-0 h-full w-full object-cover" />
       )}
       <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/30 to-black/80" />
