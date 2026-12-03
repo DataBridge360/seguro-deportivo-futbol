@@ -1,6 +1,18 @@
-import type { Evento, InscripcionEstado, InscripcionStaff, InscripcionTipo } from '@/lib/eventosApi'
+import type { Evento, InscripcionEstado, InscripcionStaff, InscripcionTipo, MedioPago } from '@/lib/eventosApi'
 
 export const EVENTOS_BASE = '/dashboard/club/eventos'
+
+/** Payment methods the club can record (S35, S41). */
+export const MEDIOS: { id: MedioPago; label: string; icon: string }[] = [
+  { id: 'efectivo', label: 'Efectivo', icon: 'payments' },
+  { id: 'transferencia', label: 'Transferencia', icon: 'account_balance' },
+]
+
+/** "12 / 200" or "12 · sin límite" (S40). */
+export function cupoTexto(evento: Pick<Evento, 'cupo_ocupado' | 'cupo_maximo'>): string {
+  const ocupado = evento.cupo_ocupado ?? 0
+  return evento.cupo_maximo != null ? `${ocupado} / ${evento.cupo_maximo}` : `${ocupado} · sin límite`
+}
 
 export const tipoLabel: Record<InscripcionTipo, string> = {
   jugador: 'Jugador',

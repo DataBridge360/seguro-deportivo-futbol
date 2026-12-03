@@ -6,7 +6,7 @@ import SafeImage from '@/components/ui/SafeImage'
 import { formatFechaEvento, formatHoraEvento } from '@/components/eventos/InvitacionCard'
 import { EmptyState, ErrorNote, ListSkeleton, compactSecondaryBtnCls, errMsg, primaryBtnCls } from '@/components/club/puntos/ui'
 import { getEventosClub, type Evento } from '@/lib/eventosApi'
-import { EVENTOS_BASE } from './shared'
+import { EVENTOS_BASE, cupoTexto } from './shared'
 
 function EventoCard({ evento }: { evento: Evento }) {
   const r = evento.resumen
@@ -26,8 +26,13 @@ function EventoCard({ evento }: { evento: Evento }) {
           iconClassName="text-5xl"
           className={`h-full w-full object-cover ${finalizado ? 'opacity-60 grayscale' : ''}`}
         />
-        {finalizado && (
-          <span className="absolute left-3 top-3 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white">Finalizado</span>
+        {(finalizado || evento.inscripciones_pausadas) && (
+          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            {finalizado && <span className="rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-bold text-white">Finalizado</span>}
+            {evento.inscripciones_pausadas && (
+              <span className="rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-amber-950">Pausado</span>
+            )}
+          </div>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
@@ -45,6 +50,17 @@ function EventoCard({ evento }: { evento: Evento }) {
             </span>
             {r.total} anotados
           </span>
+          {evento.cupo_maximo != null && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+              aria-label={`Cupo: ${cupoTexto(evento)}`}
+            >
+              <span className="material-symbols-outlined text-base" aria-hidden>
+                confirmation_number
+              </span>
+              {evento.cupo_ocupado ?? 0}/{evento.cupo_maximo}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
             {r.habilitados} confirmados
           </span>

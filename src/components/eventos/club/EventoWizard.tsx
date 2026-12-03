@@ -9,6 +9,8 @@ import SafeImage from '@/components/ui/SafeImage'
 import InvitacionCard, { INVITACION_ASPECT, INVITACION_FONDO_SIZE } from '@/components/eventos/InvitacionCard'
 import { ConfirmModal, ErrorNote, Spinner, errMsg, inputCls, labelCls } from '@/components/club/puntos/ui'
 import {
+  CUPO_MAX,
+  CUPO_MIN,
   createEvento,
   updateEvento,
   type Evento,
@@ -41,6 +43,8 @@ interface Draft {
   precioJugador: string
   precioAcompanante: string
   precioGeneral: string
+  /** Max sign-ups; '' = no limit (S40). */
+  cupo: string
   banco: string
   cbu: string
   alias: string
@@ -57,6 +61,7 @@ const EMPTY_DRAFT: Draft = {
   precioJugador: '0',
   precioAcompanante: '15000',
   precioGeneral: '',
+  cupo: '',
   banco: '',
   cbu: '',
   alias: '',
@@ -74,6 +79,7 @@ function draftFromEvento(e: Evento): Draft {
     precioJugador: String(Math.round(Number(e.precio_jugador) || 0)),
     precioAcompanante: String(Math.round(Number(e.precio_acompanante) || 0)),
     precioGeneral: String(Math.round(Number(e.precio_general) || 0)),
+    cupo: e.cupo_maximo != null ? String(e.cupo_maximo) : '',
     banco: e.pago_banco ?? '',
     cbu: e.pago_cbu ?? '',
     alias: e.pago_alias ?? '',
@@ -88,6 +94,11 @@ function todayStr(): string {
 
 const precio = (v: string) => Number(v || '0')
 const onlyDigits = (v: string) => v.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9)
+const cupo = (v: string): number | null => (v === '' ? null : Number(v))
+const cupoValido = (v: string) => {
+  const n = cupo(v)
+  return n === null || (Number.isInteger(n) && n >= CUPO_MIN && n <= CUPO_MAX)
+}
 
 /** Every field the API accepts, normalized, so create and edit build it the same way. */
 function toPayload(d: Draft): Required<Omit<EventoFormData, 'imagen' | 'fondo'>> {
@@ -101,6 +112,7 @@ function toPayload(d: Draft): Required<Omit<EventoFormData, 'imagen' | 'fondo'>>
     precio_jugador: precio(d.precioJugador),
     precio_acompanante: precio(d.precioAcompanante),
     precio_general: d.audiencia === 'todos' ? precio(d.precioGeneral) : 0,
+    cupo_maximo: cupo(d.cupo),
     pago_banco: d.banco.trim(),
     pago_cbu: d.cbu.replace(/\s/g, ''),
     pago_alias: d.alias.trim(),
@@ -238,6 +250,7 @@ export default function EventoWizard({ evento }: EventoWizardProps) {
     {},
     {
       ...(d.audiencia === 'todos' && d.precioGeneral === '' && { precioGeneral: 'Poné el precio general (puede ser 0)' }),
+      ...(!cupoValido(d.cupo) && { cupo: `Entre ${CUPO_MIN} y ${CUPO_MAX}` }),
     },
     hasCost
       ? {
@@ -317,6 +330,7 @@ export default function EventoWizard({ evento }: EventoWizardProps) {
       } else {
         const form: EventoFormData = { ...payload, imagen, fondo }
         if (d.audiencia !== 'todos') delete form.precio_general
+        if (form.cupo_maximo === null) delete form.cupo_maximo
         const nuevo = await createEvento(form)
         router.push(`${EVENTOS_BASE}/${nuevo.id}`)
       }
@@ -491,6 +505,18 @@ export default function EventoWizard({ evento }: EventoWizardProps) {
                 />
               )}
             </div>
+            {/* Shown while typing: empty is valid, so there is nothing to nag about up front */}
+            <Field label="Máximo de inscripciones" error={errors[2].cupo}>
+              <input
+                inputMode="numeric"
+                value={d.cupo}
+                onChange={e => set('cupo', onlyDigits(e.target.value).slice(0, 5))}
+                placeholder="Sin límite"
+                aria-invalid={!!errors[2].cupo}
+                className={inputCls}
+              />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Opcional. Entre 1 y 20000. Vacío = sin límite.</p>
+            </Field>
           </section>
         )}
 
@@ -578,6 +604,11 @@ export default function EventoWizard({ evento }: EventoWizardProps) {
                     {payload.precio_acompanante > 0 ? formatPesos(payload.precio_acompanante) : 'gratis'}
                     {d.audiencia === 'todos' &&
                       ` · General ${payload.precio_general > 0 ? formatPesos(payload.precio_general) : 'gratis'}`}
+                  </p>
+                  <p>
+                    {payload.cupo_maximo !== null
+                      ? `Máximo ${payload.cupo_maximo.toLocaleString('es-AR')} inscripciones`
+                      : 'Sin límite de inscripciones'}
                   </p>
                 </div>
               </div>

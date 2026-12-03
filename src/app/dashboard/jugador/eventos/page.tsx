@@ -6,7 +6,19 @@ import SafeImage from '@/components/ui/SafeImage'
 import { getEventosJugador, type EventoJugador } from '@/lib/eventosApi'
 import { formatFechaEvento, formatHoraEvento } from '@/components/eventos/InvitacionCard'
 import EstadoBadge from '@/components/eventos/jugador/EstadoBadge'
-import { formatPrecio } from '@/components/eventos/jugador/utils'
+import { bloqueoInscripcion, formatPrecio } from '@/components/eventos/jugador/utils'
+
+/** "Ver evento", or why signing up is closed (S40, S44). */
+function SinInscripcion({ evento }: { evento: EventoJugador }) {
+  const bloqueo = bloqueoInscripcion(evento)
+  if (!bloqueo) return <span className="text-sm font-semibold text-primary">Ver evento</span>
+  return (
+    <span className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
+      <span className="material-symbols-outlined text-lg">{bloqueo.icon}</span>
+      {bloqueo.titulo}
+    </span>
+  )
+}
 
 export default function EventosJugadorPage() {
   const [eventos, setEventos] = useState<EventoJugador[]>([])
@@ -112,7 +124,7 @@ export default function EventosJugadorPage() {
                   {evento.mi_inscripcion ? (
                     <EstadoBadge estado={evento.mi_inscripcion.estado} />
                   ) : (
-                    <span className="text-sm font-semibold text-primary">Ver evento</span>
+                    <SinInscripcion evento={evento} />
                   )}
                   <span className="material-symbols-outlined text-primary text-xl">chevron_right</span>
                 </div>

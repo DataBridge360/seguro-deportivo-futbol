@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PageTabs, { type PageTab } from '@/components/ui/PageTabs'
@@ -28,6 +28,8 @@ import {
   finalizarEvento,
   getEventoClub,
   getInscripcionesEvento,
+  pausarInscripciones,
+  reabrirInscripciones,
   rechazarInscripcion,
   type Evento,
   type InscripcionStaff,
@@ -37,6 +39,7 @@ import {
 import AgregarInvitadoModal from './AgregarInvitadoModal'
 import {
   EVENTOS_BASE,
+  MEDIOS,
   estadoBadge,
   formatHoraIso,
   formatMonto,
@@ -59,7 +62,7 @@ function Counter({
   onClick,
 }: {
   label: string
-  value: number | null
+  value: ReactNode
   tone?: 'default' | 'good' | 'warn'
   onClick?: () => void
 }) {
@@ -94,11 +97,6 @@ interface RowProps {
   onMarcarPagado: () => void
   onDescargar: () => void
 }
-
-const MEDIOS: { id: MedioPago; label: string; icon: string }[] = [
-  { id: 'efectivo', label: 'Efectivo', icon: 'payments' },
-  { id: 'transferencia', label: 'Transferencia', icon: 'account_balance' },
-]
 
 /** Mark a ticket as paid without a reported transfer, e.g. cash at the club (S35). */
 function MarcarPagadoModal({
@@ -275,7 +273,8 @@ export default function EventoPanel({ id }: { id: string }) {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [rechazar, setRechazar] = useState<InscripcionStaff | null>(null)
   const [marcarPagado, setMarcarPagado] = useState<InscripcionStaff | null>(null)
-  const [modal, setModal] = useState<'agregar' | 'finalizar' | 'eliminar' | null>(null)
+  const [modal, setModal] = useState<'agregar' | 'finalizar' | 'eliminar' | 'pausar' | null>(null)
+  const [reabriendo, setReabriendo] = useState(false)
   const [modalBusy, setModalBusy] = useState(false)
   const [modalError, setModalError] = useState('')
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
@@ -434,6 +433,26 @@ export default function EventoPanel({ id }: { id: string }) {
       setNotice('Evento finalizado')
     }, 'No se pudo finalizar el evento')
 
+  const handlePausar = () =>
+    runModal(async () => {
+      setEvento(await pausarInscripciones(id))
+      setModal(null)
+      setNotice('Inscripciones pausadas')
+    }, 'No se pudieron pausar las inscripciones')
+
+  const handleReabrir = async () => {
+    setReabriendo(true)
+    setActionError('')
+    try {
+      setEvento(await reabrirInscripciones(id))
+      setNotice('Inscripciones abiertas otra vez')
+    } catch (e) {
+      setActionError(errMsg(e, 'No se pudieron reabrir las inscripciones'))
+    } finally {
+      setReabriendo(false)
+    }
+  }
+
   const handleEliminar = () =>
     runModal(async () => {
       await eliminarEvento(id)
@@ -460,6 +479,8 @@ export default function EventoPanel({ id }: { id: string }) {
 
   const r = evento.resumen
   const finalizado = !!evento.finalizado_at
+  const pausadas = !!evento.inscripciones_pausadas
+  const ocupado = evento.cupo_ocupado ?? 0
   const habilitadas = (all ?? []).filter(i => i.estado === 'habilitado' && i.qr)
   const pagados = all ? all.filter(i => i.estado === 'habilitado' && i.monto > 0).length : null
   const showGenerales = evento.audiencia === 'todos' || r.generales > 0
@@ -494,6 +515,14 @@ export default function EventoPanel({ id }: { id: string }) {
                 {finalizado && (
                   <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                     Finalizado
+                  </span>
+                )}
+                {pausadas && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-amber-950">
+                    <span className="material-symbols-outlined text-base" aria-hidden>
+                      pause_circle
+                    </span>
+                    Inscripciones pausadas
                   </span>
                 )}
               </div>
@@ -547,6 +576,19 @@ export default function EventoPanel({ id }: { id: string }) {
 
       {/* Counters (S16) */}
       <section aria-label="Resumen" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Counter
+          label="Inscriptos"
+          value={
+            evento.cupo_maximo != null ? (
+              `${ocupado} / ${evento.cupo_maximo}`
+            ) : (
+              <>
+                {ocupado}
+                <span className="text-sm font-semibold text-slate-500 dark:text-slate-400"> · sin límite</span>
+              </>
+            )
+          }
+        />
         <Counter label="Confirmados" value={r.habilitados} tone="good" />
         <Counter label="Faltan confirmar o pagar" value={r.total - r.habilitados - r.rechazados} tone="warn" onClick={() => verFiltro('no_pagados')} />
         <Counter label="Jugadores" value={r.jugadores} onClick={() => verFiltro('jugadores')} />
@@ -566,8 +608,29 @@ export default function EventoPanel({ id }: { id: string }) {
           className={`${compactPrimaryBtnCls} sm:w-auto`}
         >
           <span className="material-symbols-outlined text-lg">person_add</span>
-          Agregar invitado
+          Agregar persona
         </button>
+        {pausadas ? (
+          <button
+            type="button"
+            onClick={handleReabrir}
+            disabled={finalizado || reabriendo}
+            className={`${compactPrimaryBtnCls} sm:w-auto`}
+          >
+            {reabriendo ? <Spinner /> : <span className="material-symbols-outlined text-lg">play_circle</span>}
+            Reabrir inscripciones
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setModal('pausar')}
+            disabled={finalizado}
+            className={`${compactSecondaryBtnCls} sm:w-auto`}
+          >
+            <span className="material-symbols-outlined text-lg">pause_circle</span>
+            Pausar inscripciones
+          </button>
+        )}
         <button
           type="button"
           onClick={() => descargar(habilitadas)}
@@ -666,7 +729,10 @@ export default function EventoPanel({ id }: { id: string }) {
           onClose={closeModal}
           onAdded={insc => {
             setModal(null)
-            setNotice(`Listo: ${insc.nombre} ya puede entrar`)
+            // Show the full list so the new ticket is visible right away.
+            setFiltro('todos')
+            setSearch('')
+            setNotice(`Listo: ${insc.nombre} agregado. Ya puede entrar.`)
             refresh()
           }}
         />
@@ -680,6 +746,18 @@ export default function EventoPanel({ id }: { id: string }) {
           busy={modalBusy}
           error={modalError}
           onConfirm={handleFinalizar}
+          onClose={closeModal}
+        />
+      )}
+
+      {modal === 'pausar' && (
+        <ConfirmModal
+          title="¿Pausar inscripciones?"
+          message="Nadie más se puede anotar ni sumar acompañante. Vos podés seguir agregando personas y reabrir cuando quieras."
+          confirmLabel="Pausar"
+          busy={modalBusy}
+          error={modalError}
+          onConfirm={handlePausar}
           onClose={closeModal}
         />
       )}

@@ -13,7 +13,7 @@ import DescargarEntrada from '@/components/eventos/jugador/DescargarEntrada'
 import PagoPendiente from '@/components/eventos/jugador/PagoPendiente'
 import SumarAcompanante from '@/components/eventos/jugador/SumarAcompanante'
 import ConfirmarAsistenciaModal from '@/components/eventos/jugador/ConfirmarAsistenciaModal'
-import { formatPrecio, necesitaPago } from '@/components/eventos/jugador/utils'
+import { bloqueoInscripcion, formatPrecio, necesitaPago } from '@/components/eventos/jugador/utils'
 
 function BackLink() {
   return (
@@ -65,7 +65,9 @@ export default function EventoJugadorDetallePage() {
       setConfirmOpen(false)
     } catch (err) {
       setConfirmOpen(false)
+      // e.g. 409 "Cupo completo." / "Las inscripciones están pausadas.": show it and refresh the state.
       setErrorModal(err instanceof Error ? err.message : 'No se pudo confirmar tu lugar')
+      fetchEvento()
     } finally {
       setInscribiendo(false)
     }
@@ -105,9 +107,13 @@ export default function EventoJugadorDetallePage() {
   const acompanante = evento.acompanante
   const soyAcompanante = mia?.tipo === 'acompanante'
   const miPrecio = mia ? Number(mia.monto) : evento.precio
-  const puedeConfirmar = !mia ? evento.puede_inscribirse : mia.estado === 'pendiente_confirmacion'
+  // Paused or full: no new sign-ups and no companions (S40, S44).
+  const bloqueo = bloqueoInscripcion(evento)
+  const puedeConfirmar = !mia ? evento.puede_inscribirse && !bloqueo : mia.estado === 'pendiente_confirmacion'
   const puedeDescargar = !!mia && mia.estado === 'habilitado' && !!mia.qr
-  const puedeSumar = !!mia && !acompanante && evento.puede_agregar_acompanante
+  const puedeSumar = !!mia && !acompanante && evento.puede_agregar_acompanante && !bloqueo
+  const acompananteBloqueado =
+    !!bloqueo && !!mia && !soyAcompanante && !acompanante && mia.estado !== 'rechazado'
 
   return (
     <div className="max-w-lg mx-auto pb-8 space-y-4">
@@ -153,7 +159,7 @@ export default function EventoJugadorDetallePage() {
           </div>
 
           {/* Quick actions near the top, before the big ticket (S33) */}
-          {mia && (puedeDescargar || puedeSumar) && (
+          {mia && (puedeDescargar || puedeSumar || acompananteBloqueado) && (
             <div className="mt-4 flex flex-wrap gap-2">
               {puedeDescargar && (
                 <DescargarEntrada
@@ -171,6 +177,12 @@ export default function EventoJugadorDetallePage() {
                   onUpdated={setEvento}
                   compact
                 />
+              )}
+              {acompananteBloqueado && bloqueo && (
+                <div className="flex-1 min-w-[150px] min-h-[52px] flex items-center justify-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-700/60 px-3 text-sm font-semibold text-slate-500 dark:text-slate-300">
+                  <span className="material-symbols-outlined text-xl">{bloqueo.icon}</span>
+                  Acompañantes: {bloqueo.titulo.toLowerCase()}
+                </div>
               )}
             </div>
           )}
@@ -194,7 +206,17 @@ export default function EventoJugadorDetallePage() {
         </button>
       )}
 
-      {!mia && !evento.puede_inscribirse && (
+      {!mia && bloqueo && (
+        <div role="status" className="flex items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-4">
+          <span className="material-symbols-outlined text-3xl text-slate-400">{bloqueo.icon}</span>
+          <div className="min-w-0">
+            <p className="text-base font-bold text-slate-800 dark:text-slate-100">{bloqueo.titulo}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{bloqueo.detalle}</p>
+          </div>
+        </div>
+      )}
+
+      {!mia && !bloqueo && !evento.puede_inscribirse && (
         <div className="rounded-2xl bg-slate-100 dark:bg-slate-800 p-4 text-center text-sm font-semibold text-slate-600 dark:text-slate-300">
           No podés anotarte a este evento.
         </div>

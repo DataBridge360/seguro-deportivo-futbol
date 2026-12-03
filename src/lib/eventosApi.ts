@@ -48,7 +48,16 @@ export interface Evento {
   created_at: string
   updated_at: string
   resumen: EventoResumen
+  /** Max tickets (1-20000); null = no limit (S40). */
+  cupo_maximo: number | null
+  /** Non-rejected tickets, including the ones the club added (D10). */
+  cupo_ocupado: number
+  inscripciones_pausadas: boolean
 }
+
+/** Allowed range for `cupo_maximo` (S40). */
+export const CUPO_MIN = 1
+export const CUPO_MAX = 20000
 
 export interface InscripcionStaff {
   id: string
@@ -98,6 +107,8 @@ export interface EventoFormData {
   pago_cbu?: string
   pago_alias?: string
   pago_titular?: string
+  /** null clears the limit (sent as JSON, see updateEvento). */
+  cupo_maximo?: number | null
   imagen?: File | null
   fondo?: File | null
 }
@@ -135,6 +146,10 @@ export interface EventoJugador {
   imagen_url: string | null
   fondo_url: string | null
   audiencia: EventoAudiencia
+  cupo_maximo: number | null
+  cupo_ocupado: number
+  inscripciones_pausadas: boolean
+  cupo_lleno: boolean
   soy_jugador: boolean
   precio: number
   precio_acompanante: number
@@ -233,9 +248,24 @@ export const getEventosPendientes = () =>
   data<{ total: number; por_evento: Record<string, number> }>('/eventos/club/pendientes')
 export const getEventoClub = (id: string) => data<Evento>(`/eventos/club/${id}`)
 export const createEvento = (form: EventoFormData) => multipart<Evento>('/eventos/club', 'POST', form)
-export const updateEvento = (id: string, form: EventoFormData) =>
-  multipart<Evento>(`/eventos/club/${id}`, 'PATCH', form)
+/**
+ * Multipart cannot carry null, so clearing the limit goes as a JSON PATCH.
+ * Returns the latest event, or null when nothing was sent.
+ */
+export async function updateEvento(id: string, form: EventoFormData): Promise<Evento | null> {
+  const { cupo_maximo, ...rest } = form
+  let result: Evento | null = null
+  const multipartForm: EventoFormData = cupo_maximo === null ? rest : form
+  if (Object.keys(multipartForm).length > 0) result = await multipart<Evento>(`/eventos/club/${id}`, 'PATCH', multipartForm)
+  if (cupo_maximo === null) {
+    result = await data<Evento>(`/eventos/club/${id}`, { method: 'PATCH', body: JSON.stringify({ cupo_maximo: null }) })
+  }
+  return result
+}
 export const finalizarEvento = (id: string) => data<Evento>(`/eventos/club/${id}/finalizar`, post())
+/** Stop/resume player sign-ups and companions (S44). The club can still add people. */
+export const pausarInscripciones = (id: string) => data<Evento>(`/eventos/club/${id}/pausar`, post())
+export const reabrirInscripciones = (id: string) => data<Evento>(`/eventos/club/${id}/reabrir`, post())
 export const eliminarEvento = (id: string) => data<{ id: string }>(`/eventos/club/${id}`, { method: 'DELETE' })
 export const getInscripcionesEvento = (id: string, filtro: InscripcionesFiltro = 'todos', search?: string) => {
   const q = new URLSearchParams({ filtro })
@@ -251,8 +281,20 @@ export const confirmarInscripcion = (eventoId: string, inscId: string, medio?: M
   )
 export const rechazarInscripcion = (eventoId: string, inscId: string) =>
   data<InscripcionStaff>(`/eventos/club/${eventoId}/inscripciones/${inscId}/rechazar`, post())
-export const agregarInvitado = (eventoId: string, body: { dni: string; nombre: string; invitado_por?: string }) =>
-  data<InscripcionStaff>(`/eventos/club/${eventoId}/invitados`, post(body))
+export type BuscarPersonaResult =
+  | { registrado: true; jugador_id: string; dni: string; nombre: string; apellido: string; ya_inscripto: boolean }
+  | { registrado: false; dni: string; ya_inscripto: boolean }
+/** Looks up a DNI before the club adds someone (S43). */
+export const buscarPersona = (eventoId: string, dni: string) =>
+  data<BuscarPersonaResult>(`/eventos/club/${eventoId}/personas?dni=${encodeURIComponent(dni)}`)
+/**
+ * Club adds a person (S41-S43): ticket is habilitado (paid, with QR) at the event price,
+ * ignoring cupo and pause. `nombre` is only needed when the DNI is not registered.
+ */
+export const agregarInvitado = (
+  eventoId: string,
+  body: { dni: string; nombre?: string; medio: MedioPago; invitado_por?: string }
+) => data<InscripcionStaff>(`/eventos/club/${eventoId}/invitados`, post(body))
 
 // ── Jugador ─────────────────────────────────────────────────────────────
 export const getEventosJugador = () => data<EventoJugador[]>('/eventos/jugador')

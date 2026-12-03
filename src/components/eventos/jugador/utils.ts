@@ -1,4 +1,23 @@
-import type { InscripcionEstado } from '@/lib/eventosApi'
+import type { EventoJugador, InscripcionEstado } from '@/lib/eventosApi'
+
+export interface BloqueoInscripcion {
+  titulo: string
+  detalle: string
+  icon: string
+}
+
+/** Why nobody new can sign up or add a companion right now (S40, S44); null when open. */
+export function bloqueoInscripcion(
+  evento: Pick<EventoJugador, 'inscripciones_pausadas' | 'cupo_lleno'>
+): BloqueoInscripcion | null {
+  if (evento.inscripciones_pausadas) {
+    return { titulo: 'Inscripciones pausadas', detalle: 'Por ahora no se puede anotar nadie más.', icon: 'pause_circle' }
+  }
+  if (evento.cupo_lleno) {
+    return { titulo: 'Cupo completo', detalle: 'Ya no quedan lugares.', icon: 'event_busy' }
+  }
+  return null
+}
 
 export function formatPrecio(monto: number): string {
   return monto > 0 ? `$${Number(monto).toLocaleString('es-AR')}` : 'Gratis'
