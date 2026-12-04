@@ -22,6 +22,7 @@ const roleLabels: Record<AdminUserRole, string> = {
   jugador: 'Jugador',
   cantina: 'Cantina',
   developer: 'Developer',
+  verificador: 'Seguridad',
 }
 
 const roleColors: Record<AdminUserRole, string> = {
@@ -31,6 +32,7 @@ const roleColors: Record<AdminUserRole, string> = {
   jugador: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
   cantina: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
   developer: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
+  verificador: 'bg-slate-200 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
 }
 
 const emptyForm = {

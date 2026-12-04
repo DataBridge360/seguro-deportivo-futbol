@@ -14,6 +14,8 @@ const roleRoutePatterns: Record<string, RegExp[]> = {
   cantina: [/^\/dashboard$/, /^\/dashboard\/cantina/, ...sharedRoutes],
   // developer usa las mismas vistas que productor
   developer: [/^\/dashboard$/, /^\/dashboard\/productor/, ...sharedRoutes],
+  // verificador solo usa el escáner de la puerta
+  verificador: [/^\/dashboard\/verificador/],
 }
 
 export function middleware(request: NextRequest) {
@@ -56,6 +58,7 @@ export function middleware(request: NextRequest) {
     jugador: '/dashboard',
     cantina: '/dashboard/cantina/cupones',
     developer: '/dashboard/productor/jugadores',
+    verificador: '/dashboard/verificador',
   }
 
   // Jugador con debe_cambiar_password=true: bloqueado en cualquier otra ruta

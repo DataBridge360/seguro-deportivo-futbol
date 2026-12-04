@@ -3,7 +3,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import PromocionesSection from '@/components/club/puntos/PromocionesSection'
-import CompetenciasSection from '@/components/club/puntos/CompetenciasSection'
+// Hidden for feature/fiesta (S1): "Apoyá a tu equipo" disabled; restore by uncommenting.
+// import CompetenciasSection from '@/components/club/puntos/CompetenciasSection'
 import CategoriasSection from '@/components/club/puntos/CategoriasSection'
 import EquivalenciaSection from '@/components/club/puntos/EquivalenciaSection'
 
@@ -15,13 +16,14 @@ const ITEMS = [
     icon: 'bolt',
     render: (): ReactNode => <PromocionesSection />,
   },
-  {
-    id: 'competencias',
-    title: 'Competencias',
-    hint: 'Fechas en las que los jugadores apoyan equipos de cada torneo.',
-    icon: 'emoji_events',
-    render: (): ReactNode => <CompetenciasSection />,
-  },
+  // Hidden for feature/fiesta (S1): "Apoyá a tu equipo" disabled; restore by uncommenting.
+  // {
+  //   id: 'competencias',
+  //   title: 'Competencias',
+  //   hint: 'Fechas en las que los jugadores apoyan equipos de cada torneo.',
+  //   icon: 'emoji_events',
+  //   render: (): ReactNode => <CompetenciasSection />,
+  // },
   {
     id: 'categorias',
     title: 'Categorías de recompensas',

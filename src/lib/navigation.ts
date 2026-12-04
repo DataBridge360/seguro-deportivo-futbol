@@ -101,6 +101,13 @@ export const navigationItems: NavItem[] = [
     roles: ['club']
   },
   {
+    label: 'Eventos',
+    href: '/dashboard/club/eventos',
+    icon: 'PartyPopper',
+    materialIcon: 'celebration',
+    roles: ['club']
+  },
+  {
     label: 'Cajas',
     href: '/dashboard/club/cajas',
     icon: 'ScanLine',
@@ -175,6 +182,15 @@ export const navigationItems: NavItem[] = [
     materialIcon: 'person',
     roles: ['cantina']
   },
+
+  // Verificador (seguridad en la puerta de los eventos)
+  {
+    label: 'Escanear',
+    href: '/dashboard/verificador',
+    icon: 'ScanLine',
+    materialIcon: 'qr_code_scanner',
+    roles: ['verificador']
+  },
 ]
 
 export function getNavigationForRole(role: UserRole, accesoLimitado = false): NavItem[] {
@@ -203,6 +219,8 @@ export function getDefaultRouteForRole(role: UserRole): string {
       return '/dashboard'
     case 'cantina':
       return '/dashboard/cantina/cupones'
+    case 'verificador':
+      return '/dashboard/verificador'
     default:
       return '/dashboard'
   }
@@ -215,4 +233,5 @@ export const roleRoutes: Record<UserRole, string[]> = {
   jugador: ['/dashboard', '/dashboard/jugador'],
   cantina: ['/dashboard', '/dashboard/cantina'],
   developer: ['/dashboard', '/dashboard/productor'],
+  verificador: ['/dashboard/verificador'],
 }
