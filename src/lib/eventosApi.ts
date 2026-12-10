@@ -282,22 +282,28 @@ export const confirmarInscripcion = (eventoId: string, inscId: string, medio?: M
 export const rechazarInscripcion = (eventoId: string, inscId: string) =>
   data<InscripcionStaff>(`/eventos/club/${eventoId}/inscripciones/${inscId}/rechazar`, post())
 export type BuscarPersonaResult =
-  | { registrado: true; jugador_id: string; dni: string; nombre: string; apellido: string; ya_inscripto: boolean }
-  | { registrado: false; dni: string; ya_inscripto: boolean }
+  | {
+      registrado: true
+      jugador_id: string
+      dni: string
+      nombre: string
+      apellido: string
+      /** Jugador of this club by the S7 rule (team, delegate or paid insurance). */
+      es_jugador: boolean
+      ya_inscripto: boolean
+    }
+  | { registrado: false; dni: string; es_jugador: false; ya_inscripto: boolean }
 /** Looks up a DNI before the club adds someone (S43). */
 export const buscarPersona = (eventoId: string, dni: string) =>
   data<BuscarPersonaResult>(`/eventos/club/${eventoId}/personas?dni=${encodeURIComponent(dni)}`)
 /**
  * Club adds a person (S41-S43): ticket is habilitado (paid, with QR) at the event price,
  * ignoring cupo and pause. `nombre` is only needed when the DNI is not registered.
- * With `es_jugador` (S46) it is a free jugador ticket and `medio` is not sent.
+ * A jugador of the club (detected by the backend, S7) at price 0 needs no `medio` (S46).
  */
 export const agregarInvitado = (
   eventoId: string,
-  body: { dni: string; nombre?: string; invitado_por?: string } & (
-    | { es_jugador: true; medio?: never }
-    | { es_jugador?: false; medio: MedioPago }
-  )
+  body: { dni: string; nombre?: string; medio?: MedioPago; invitado_por?: string }
 ) => data<InscripcionStaff>(`/eventos/club/${eventoId}/invitados`, post(body))
 
 // ── Jugador ─────────────────────────────────────────────────────────────

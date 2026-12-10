@@ -46,8 +46,8 @@ function Choice({ active, onClick, icon, label }: { active: boolean; onClick: ()
 
 /**
  * The club adds someone by DNI (S18, S41-S43): registered or not, optionally as a
- * jugador's companion, paying cash or transfer, or as a jugador who enters free with
- * no money involved (S46). The ticket is ready at once and skips the max and the
+ * jugador's companion, paying cash or transfer. A jugador of the club is detected by
+ * the system (S7) and enters free with no money involved (S46). The ticket is ready at once and skips the max and the
  * pause (S42, S44).
  */
 export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, onClose }: AgregarInvitadoModalProps) {
@@ -55,8 +55,6 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
   const [buscando, setBuscando] = useState(false)
   const [persona, setPersona] = useState<BuscarPersonaResult | null>(null)
   const [nombre, setNombre] = useState('')
-  // Staff marks a jugador: free entry, no payment and no price shown (S46).
-  const [esJugador, setEsJugador] = useState(false)
   const [esAcompanante, setEsAcompanante] = useState(false)
   const [anfitrion, setAnfitrion] = useState('')
   const [filtroJugador, setFiltroJugador] = useState('')
@@ -67,6 +65,9 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
 
   const dniError = DNI_RE.test(dni) ? '' : 'DNI de 6 a 10 números'
   const puedeAgregar = !!persona && !persona.ya_inscripto
+  // The system detects a jugador of the club (S7); a free jugador never sees money (S46).
+  const esJugador = !!persona?.registrado && persona.es_jugador
+  const jugadorGratis = esJugador && Number(evento.precio_jugador) === 0
 
   // Only jugadores without a companion yet can bring this person (D3).
   const jugadores = inscripciones.filter(
@@ -81,14 +82,14 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
   const precioGeneral = evento.audiencia === 'todos' ? evento.precio_general : evento.precio_acompanante
   const precioTexto = esAcompanante
     ? `Entrada de acompañante: ${formatMonto(evento.precio_acompanante)}`
-    : persona?.registrado
-      ? `Entrada: ${formatMonto(evento.precio_jugador)} si es jugador del club, si no ${formatMonto(precioGeneral)}`
+    : esJugador
+      ? `Entrada de jugador: ${formatMonto(evento.precio_jugador)}`
       : `Entrada: ${formatMonto(precioGeneral)}`
 
   const errors = {
     nombre: persona && !persona.registrado && !nombre.trim() ? 'Poné nombre y apellido' : '',
     anfitrion: !esJugador && esAcompanante && !anfitrion ? 'Elegí el jugador' : '',
-    medio: !esJugador && !medio ? 'Elegí cómo paga' : '',
+    medio: !jugadorGratis && !medio ? 'Elegí cómo paga' : '',
   }
 
   const resetResult = () => {
@@ -126,7 +127,7 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
     try {
       const nueva = await agregarInvitado(evento.id, {
         dni: persona.dni || dni,
-        ...(esJugador ? { es_jugador: true } : { medio: medio! }),
+        ...(!jugadorGratis && medio && { medio }),
         ...(!persona.registrado && { nombre: nombre.trim() }),
         ...(!esJugador && esAcompanante && anfitrion && { invitado_por: anfitrion }),
       })
@@ -235,25 +236,35 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
         </>
       )}
 
-      {/* Step 3: jugador (free) or companion, payment and price */}
-      {puedeAgregar && (
-        <fieldset>
-          <legend className={labelCls}>¿Es jugador?</legend>
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Es jugador?">
-            <Choice active={esJugador} onClick={() => setEsJugador(true)} icon="sports_soccer" label="Sí, sin cargo" />
-            <Choice active={!esJugador} onClick={() => setEsJugador(false)} icon="payments" label="No, paga" />
-          </div>
-        </fieldset>
-      )}
-
+      {/* Step 3: jugador detected by the system (S7, S46), else companion, payment and price */}
       {puedeAgregar && esJugador && (
         <div className="space-y-1 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
-          <p className="font-bold">Entra como jugador, sin cargo.</p>
-          <p>Queda confirmado y con QR. Si usa la app, ya ve su invitación.</p>
+          <p className="flex items-center gap-1.5 font-bold">
+            <span className="material-symbols-outlined text-xl" aria-hidden>
+              sports_soccer
+            </span>
+            {jugadorGratis ? 'Es jugador del club: entra sin cargo.' : 'Es jugador del club.'}
+          </p>
+          {jugadorGratis && <p>Queda confirmado y con QR. Ya ve su invitación en la app.</p>}
           <p className="text-xs text-emerald-800/80 dark:text-emerald-200/80">
             Podés agregar aunque se haya llegado al máximo o las inscripciones estén pausadas.
           </p>
         </div>
+      )}
+
+      {puedeAgregar && esJugador && !jugadorGratis && (
+        <>
+          <fieldset>
+            <legend className={labelCls}>¿Cómo paga?</legend>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Cómo paga?">
+              {MEDIOS.map(m => (
+                <Choice key={m.id} active={medio === m.id} onClick={() => setMedio(m.id)} icon={m.icon} label={m.label} />
+              ))}
+            </div>
+            {tried && errors.medio && <p className={fieldErrorCls}>{errors.medio}</p>}
+          </fieldset>
+          <p className="rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700 dark:bg-slate-900/40 dark:text-slate-200">{precioTexto}</p>
+        </>
       )}
 
       {puedeAgregar && !esJugador && (
