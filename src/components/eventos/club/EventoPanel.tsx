@@ -178,7 +178,9 @@ function InscripcionItem({ insc, busy, downloading, onConfirmar, onRechazar, onM
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${badge.cls}`}>{badge.label}</span>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            DNI {insc.dni} · {tipoLabel[insc.tipo]} · {formatMonto(insc.monto)}
+            DNI {insc.dni} · {tipoLabel[insc.tipo]}
+            {/* A jugador's ticket never shows money (S46). */}
+            {insc.tipo !== 'jugador' && ` · ${formatMonto(insc.monto)}`}
           </p>
           {insc.invitado_por_nombre && (
             <p className="text-sm text-slate-600 dark:text-slate-300">Acompañante de {insc.invitado_por_nombre}</p>

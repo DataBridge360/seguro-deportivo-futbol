@@ -9,6 +9,11 @@ import EstadoBadge from '@/components/eventos/jugador/EstadoBadge'
 import { bloqueoInscripcion, formatPrecio } from '@/components/eventos/jugador/utils'
 
 /** "Ver evento", or why signing up is closed (S40, S44). */
+/** Once inside, the price is the person's own ticket, never the generic one (S46). */
+function precioDe(evento: EventoJugador): number {
+  return evento.mi_inscripcion ? Number(evento.mi_inscripcion.monto) : evento.precio
+}
+
 function SinInscripcion({ evento }: { evento: EventoJugador }) {
   const bloqueo = bloqueoInscripcion(evento)
   if (!bloqueo) return <span className="text-sm font-semibold text-primary">Ver evento</span>
@@ -101,10 +106,10 @@ export default function EventosJugadorPage() {
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-tight">{evento.titulo}</h2>
                   <span
                     className={`shrink-0 text-base font-black ${
-                      evento.precio > 0 ? 'text-slate-900 dark:text-white' : 'text-green-600 dark:text-green-400'
+                      precioDe(evento) > 0 ? 'text-slate-900 dark:text-white' : 'text-green-600 dark:text-green-400'
                     }`}
                   >
-                    {formatPrecio(evento.precio)}
+                    {formatPrecio(precioDe(evento))}
                   </span>
                 </div>
                 <div className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-300">
