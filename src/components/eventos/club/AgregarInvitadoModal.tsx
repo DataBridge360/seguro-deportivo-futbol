@@ -46,14 +46,17 @@ function Choice({ active, onClick, icon, label }: { active: boolean; onClick: ()
 
 /**
  * The club adds someone by DNI (S18, S41-S43): registered or not, optionally as a
- * jugador's companion, paying cash or transfer. The ticket is ready at once and
- * skips the max and the pause (S42, S44).
+ * jugador's companion, paying cash or transfer, or as a jugador who enters free with
+ * no money involved (S46). The ticket is ready at once and skips the max and the
+ * pause (S42, S44).
  */
 export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, onClose }: AgregarInvitadoModalProps) {
   const [dni, setDni] = useState('')
   const [buscando, setBuscando] = useState(false)
   const [persona, setPersona] = useState<BuscarPersonaResult | null>(null)
   const [nombre, setNombre] = useState('')
+  // Staff marks a jugador: free entry, no payment and no price shown (S46).
+  const [esJugador, setEsJugador] = useState(false)
   const [esAcompanante, setEsAcompanante] = useState(false)
   const [anfitrion, setAnfitrion] = useState('')
   const [filtroJugador, setFiltroJugador] = useState('')
@@ -84,8 +87,8 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
 
   const errors = {
     nombre: persona && !persona.registrado && !nombre.trim() ? 'Poné nombre y apellido' : '',
-    anfitrion: esAcompanante && !anfitrion ? 'Elegí el jugador' : '',
-    medio: !medio ? 'Elegí cómo paga' : '',
+    anfitrion: !esJugador && esAcompanante && !anfitrion ? 'Elegí el jugador' : '',
+    medio: !esJugador && !medio ? 'Elegí cómo paga' : '',
   }
 
   const resetResult = () => {
@@ -114,7 +117,7 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
 
   const handleSubmit = async () => {
     if (!persona || persona.ya_inscripto || saving) return
-    if (errors.nombre || errors.anfitrion || errors.medio || !medio) {
+    if (errors.nombre || errors.anfitrion || errors.medio) {
       setTried(true)
       return
     }
@@ -123,9 +126,9 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
     try {
       const nueva = await agregarInvitado(evento.id, {
         dni: persona.dni || dni,
-        medio,
+        ...(esJugador ? { es_jugador: true } : { medio: medio! }),
         ...(!persona.registrado && { nombre: nombre.trim() }),
-        ...(esAcompanante && anfitrion && { invitado_por: anfitrion }),
+        ...(!esJugador && esAcompanante && anfitrion && { invitado_por: anfitrion }),
       })
       onAdded(nueva)
     } catch (err) {
@@ -232,8 +235,28 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
         </>
       )}
 
-      {/* Step 3: companion, payment and price */}
+      {/* Step 3: jugador (free) or companion, payment and price */}
       {puedeAgregar && (
+        <fieldset>
+          <legend className={labelCls}>¿Es jugador?</legend>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Es jugador?">
+            <Choice active={esJugador} onClick={() => setEsJugador(true)} icon="sports_soccer" label="Sí, sin cargo" />
+            <Choice active={!esJugador} onClick={() => setEsJugador(false)} icon="payments" label="No, paga" />
+          </div>
+        </fieldset>
+      )}
+
+      {puedeAgregar && esJugador && (
+        <div className="space-y-1 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
+          <p className="font-bold">Entra como jugador, sin cargo.</p>
+          <p>Queda confirmado y con QR. Si usa la app, ya ve su invitación.</p>
+          <p className="text-xs text-emerald-800/80 dark:text-emerald-200/80">
+            Podés agregar aunque se haya llegado al máximo o las inscripciones estén pausadas.
+          </p>
+        </div>
+      )}
+
+      {puedeAgregar && !esJugador && (
         <>
           <fieldset>
             <legend className={labelCls}>¿Es acompañante de un jugador?</legend>

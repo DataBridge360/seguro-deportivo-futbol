@@ -290,10 +290,14 @@ export const buscarPersona = (eventoId: string, dni: string) =>
 /**
  * Club adds a person (S41-S43): ticket is habilitado (paid, with QR) at the event price,
  * ignoring cupo and pause. `nombre` is only needed when the DNI is not registered.
+ * With `es_jugador` (S46) it is a free jugador ticket and `medio` is not sent.
  */
 export const agregarInvitado = (
   eventoId: string,
-  body: { dni: string; nombre?: string; medio: MedioPago; invitado_por?: string }
+  body: { dni: string; nombre?: string; invitado_por?: string } & (
+    | { es_jugador: true; medio?: never }
+    | { es_jugador?: false; medio: MedioPago }
+  )
 ) => data<InscripcionStaff>(`/eventos/club/${eventoId}/invitados`, post(body))
 
 // ── Jugador ─────────────────────────────────────────────────────────────
