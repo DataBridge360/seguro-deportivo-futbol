@@ -107,7 +107,7 @@ export function usePuertaLista(
             evento: evt,
             servidor_at: res.servidor_at,
             sincronizada_at: new Date().toISOString(),
-            invitados: mergeInvitados(base?.invitados ?? [], res.inscripciones ?? [], res.completa || !base),
+            invitados: mergeInvitados(base?.invitados ?? [], res.inscripciones ?? [], res.completa || !base, res.ids),
           })
           setOnline(true)
           setError('')

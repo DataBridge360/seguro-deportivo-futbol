@@ -116,6 +116,7 @@ export function mergeInvitados(
   local: InvitadoPuerta[],
   incoming: InvitadoPuerta[],
   completa: boolean,
+  ids?: string[] | null,
 ): InvitadoPuerta[] {
   const byId = new Map(local.map((inv) => [inv.id, inv]))
   const byDni = new Map(local.map((inv) => [inv.dni, inv]))
@@ -128,6 +129,12 @@ export function mergeInvitados(
       ...server,
       ingresado_at: earliestIso(previous?.ingresado_at, server.ingresado_at),
     })
+  }
+  // People the club deleted never come back as changed rows: an incremental
+  // answer lists every current id, so anything else is dropped.
+  if (!completa && ids) {
+    const vigentes = new Set(ids)
+    for (const id of merged.keys()) if (!vigentes.has(id)) merged.delete(id)
   }
   return Array.from(merged.values())
 }
