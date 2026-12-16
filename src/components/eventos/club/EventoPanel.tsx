@@ -25,9 +25,11 @@ import {
 import {
   confirmarInscripcion,
   eliminarEvento,
+  eliminarInscripcion,
   finalizarEvento,
   getEventoClub,
   getInscripcionesEvento,
+  marcarNoPagado,
   pausarInscripciones,
   reabrirInscripciones,
   rechazarInscripcion,
@@ -95,6 +97,8 @@ interface RowProps {
   onConfirmar: () => void
   onRechazar: () => void
   onMarcarPagado: () => void
+  onNoPagado: () => void
+  onEliminar: () => void
   onDescargar: () => void
 }
 
@@ -166,9 +170,24 @@ function MarcarPagadoModal({
   )
 }
 
-function InscripcionItem({ insc, busy, downloading, onConfirmar, onRechazar, onMarcarPagado, onDescargar }: RowProps) {
+function InscripcionItem({
+  insc,
+  busy,
+  downloading,
+  onConfirmar,
+  onRechazar,
+  onMarcarPagado,
+  onNoPagado,
+  onEliminar,
+  onDescargar,
+}: RowProps) {
   const badge = estadoBadge[insc.estado]
   const origen = origenPago(insc)
+  // Once someone entered, their ticket stays as it is.
+  const pagado = insc.estado === 'habilitado' && insc.monto > 0
+  const puedeNoPagado = pagado && !insc.ingresado_at
+  // A recorded payment is never deleted: a paid ticket goes to "no pagado" first.
+  const puedeEliminar = !insc.ingresado_at && !pagado && insc.estado !== 'pago_informado'
   return (
     <li className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
       <div className="flex items-start gap-3">
@@ -216,12 +235,31 @@ function InscripcionItem({ insc, busy, downloading, onConfirmar, onRechazar, onM
         )}
       </div>
 
-      {insc.estado === 'pendiente_pago' && (
-        <div className="mt-3">
-          <button type="button" onClick={onMarcarPagado} disabled={busy} className={`${compactSecondaryBtnCls} w-full sm:w-auto`}>
-            <span className="material-symbols-outlined text-lg">price_check</span>
-            Marcar pagado
-          </button>
+      {(insc.estado === 'pendiente_pago' || puedeNoPagado || puedeEliminar) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {insc.estado === 'pendiente_pago' && (
+            <button type="button" onClick={onMarcarPagado} disabled={busy} className={`${compactSecondaryBtnCls} flex-1 sm:flex-none`}>
+              <span className="material-symbols-outlined text-lg">price_check</span>
+              Marcar pagado
+            </button>
+          )}
+          {puedeNoPagado && (
+            <button type="button" onClick={onNoPagado} disabled={busy} className={`${compactSecondaryBtnCls} flex-1 sm:flex-none`}>
+              <span className="material-symbols-outlined text-lg">money_off</span>
+              Marcar no pagado
+            </button>
+          )}
+          {puedeEliminar && (
+            <button
+              type="button"
+              onClick={onEliminar}
+              disabled={busy}
+              className={`${compactSecondaryBtnCls} flex-1 text-red-600 sm:flex-none dark:text-red-400`}
+            >
+              <span className="material-symbols-outlined text-lg">person_remove</span>
+              Eliminar
+            </button>
+          )}
         </div>
       )}
 
@@ -275,6 +313,8 @@ export default function EventoPanel({ id }: { id: string }) {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [rechazar, setRechazar] = useState<InscripcionStaff | null>(null)
   const [marcarPagado, setMarcarPagado] = useState<InscripcionStaff | null>(null)
+  const [noPagado, setNoPagado] = useState<InscripcionStaff | null>(null)
+  const [quitar, setQuitar] = useState<InscripcionStaff | null>(null)
   const [modal, setModal] = useState<'agregar' | 'finalizar' | 'eliminar' | 'pausar' | null>(null)
   const [reabriendo, setReabriendo] = useState(false)
   const [modalBusy, setModalBusy] = useState(false)
@@ -394,6 +434,8 @@ export default function EventoPanel({ id }: { id: string }) {
     setModal(null)
     setRechazar(null)
     setMarcarPagado(null)
+    setNoPagado(null)
+    setQuitar(null)
     setModalError('')
   }
 
@@ -426,6 +468,24 @@ export default function EventoPanel({ id }: { id: string }) {
       setMarcarPagado(null)
       refresh()
     }, 'No se pudo marcar como pagado')
+
+  const handleNoPagado = () =>
+    runModal(async () => {
+      if (!noPagado) return
+      await marcarNoPagado(id, noPagado.id)
+      setNotice(`${noPagado.nombre} quedó con el pago pendiente`)
+      setNoPagado(null)
+      refresh()
+    }, 'No se pudo marcar como no pagado')
+
+  const handleQuitar = () =>
+    runModal(async () => {
+      if (!quitar) return
+      await eliminarInscripcion(id, quitar.id)
+      setNotice(`${quitar.nombre} ya no está en la lista`)
+      setQuitar(null)
+      refresh()
+    }, 'No se pudo eliminar')
 
   const handleFinalizar = () =>
     runModal(async () => {
@@ -695,6 +755,8 @@ export default function EventoPanel({ id }: { id: string }) {
                     onConfirmar={() => handleConfirmar(insc)}
                     onRechazar={() => setRechazar(insc)}
                     onMarcarPagado={() => setMarcarPagado(insc)}
+                    onNoPagado={() => setNoPagado(insc)}
+                    onEliminar={() => setQuitar(insc)}
                     onDescargar={() => descargar([insc])}
                   />
                 ))}
@@ -786,6 +848,30 @@ export default function EventoPanel({ id }: { id: string }) {
           busy={modalBusy}
           error={modalError}
           onConfirm={handleMarcarPagado}
+          onClose={closeModal}
+        />
+      )}
+
+      {noPagado && (
+        <ConfirmModal
+          title="¿Marcar como no pagado?"
+          message={`${noPagado.nombre} queda con Falta pagar y su QR deja de servir para entrar. Si no viene, después podés eliminarlo de la lista.`}
+          confirmLabel="Marcar no pagado"
+          busy={modalBusy}
+          error={modalError}
+          onConfirm={handleNoPagado}
+          onClose={closeModal}
+        />
+      )}
+
+      {quitar && (
+        <ConfirmModal
+          title="¿Eliminar de la lista?"
+          message={`${quitar.nombre} sale de la lista del evento y ya no puede entrar. Si hace falta, lo podés volver a agregar.`}
+          confirmLabel="Eliminar"
+          busy={modalBusy}
+          error={modalError}
+          onConfirm={handleQuitar}
           onClose={closeModal}
         />
       )}

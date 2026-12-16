@@ -192,6 +192,8 @@ export interface ListaPuerta {
   servidor_at: string
   /** true when `desde` was not sent (full list). */
   completa: boolean
+  /** Incremental sync only: every current row id, to drop deleted people. */
+  ids?: string[] | null
   inscripciones: InvitadoPuerta[]
 }
 
@@ -281,6 +283,12 @@ export const confirmarInscripcion = (eventoId: string, inscId: string, medio?: M
   )
 export const rechazarInscripcion = (eventoId: string, inscId: string) =>
   data<InscripcionStaff>(`/eventos/club/${eventoId}/inscripciones/${inscId}/rechazar`, post())
+/** Undo a payment confirmed by mistake: back to pendiente_pago, without QR. */
+export const marcarNoPagado = (eventoId: string, inscId: string) =>
+  data<InscripcionStaff>(`/eventos/club/${eventoId}/inscripciones/${inscId}/no-pagado`, post())
+/** Remove someone who has not entered and has no recorded payment. */
+export const eliminarInscripcion = (eventoId: string, inscId: string) =>
+  data<{ id: string }>(`/eventos/club/${eventoId}/inscripciones/${inscId}`, { method: 'DELETE' })
 export type BuscarPersonaResult =
   | {
       registrado: true
