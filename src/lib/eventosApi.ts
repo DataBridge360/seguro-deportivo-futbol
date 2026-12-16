@@ -303,7 +303,7 @@ export const buscarPersona = (eventoId: string, dni: string) =>
  */
 export const agregarInvitado = (
   eventoId: string,
-  body: { dni: string; nombre?: string; medio?: MedioPago; invitado_por?: string }
+  body: { dni: string; nombre?: string; medio?: MedioPago; paga_despues?: boolean; invitado_por?: string }
 ) => data<InscripcionStaff>(`/eventos/club/${eventoId}/invitados`, post(body))
 
 // ── Jugador ─────────────────────────────────────────────────────────────
