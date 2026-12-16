@@ -734,7 +734,11 @@ export default function EventoPanel({ id }: { id: string }) {
             // Show the full list so the new ticket is visible right away.
             setFiltro('todos')
             setSearch('')
-            setNotice(`Listo: ${insc.nombre} agregado. Ya puede entrar.`)
+            setNotice(
+              insc.estado === 'pendiente_pago'
+                ? `Listo: ${insc.nombre} agregado con el pago pendiente. Cuando pague, tocá Marcar pagado.`
+                : `Listo: ${insc.nombre} agregado. Ya puede entrar.`
+            )
             refresh()
           }}
         />

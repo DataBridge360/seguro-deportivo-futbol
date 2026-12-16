@@ -23,6 +23,9 @@ interface AgregarInvitadoModalProps {
 const fieldErrorCls = 'mt-1 text-sm text-red-600 dark:text-red-400'
 const DNI_RE = /^\d{6,10}$/
 
+/** Cash, transfer, or "paga después": listed now with the payment pending. */
+type FormaPago = MedioPago | 'despues'
+
 function Choice({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon?: string; label: string }) {
   return (
     <button
@@ -44,11 +47,37 @@ function Choice({ active, onClick, icon, label }: { active: boolean; onClick: ()
   )
 }
 
+function FormaPagoFieldset({ value, onChange, error }: { value: FormaPago | null; onChange: (v: FormaPago) => void; error: string }) {
+  return (
+    <fieldset>
+      <legend className={labelCls}>¿Cómo paga?</legend>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Cómo paga?">
+        {MEDIOS.map(m => (
+          <Choice key={m.id} active={value === m.id} onClick={() => onChange(m.id)} icon={m.icon} label={m.label} />
+        ))}
+        <div className="col-span-2 grid">
+          <Choice active={value === 'despues'} onClick={() => onChange('despues')} icon="schedule" label="Paga después" />
+        </div>
+      </div>
+      {error && <p className={fieldErrorCls}>{error}</p>}
+    </fieldset>
+  )
+}
+
+function PagaDespuesNota() {
+  return (
+    <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-500/10 dark:text-red-200">
+      Queda anotada con <span className="font-bold">Falta pagar</span> y sin QR. Cuando pague, tocá <span className="font-bold">Marcar pagado</span> en la lista.
+    </p>
+  )
+}
+
 /**
  * The club adds someone by DNI (S18, S41-S43): registered or not, optionally as a
  * jugador's companion, paying cash or transfer. A jugador of the club is detected by
  * the system (S7) and enters free with no money involved (S46). The ticket is ready at once and skips the max and the
- * pause (S42, S44).
+ * pause (S42, S44). With "Paga después" the person is listed as pendiente_pago, with no QR,
+ * and the club marks it paid later from the list.
  */
 export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, onClose }: AgregarInvitadoModalProps) {
   const [dni, setDni] = useState('')
@@ -58,7 +87,7 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
   const [esAcompanante, setEsAcompanante] = useState(false)
   const [anfitrion, setAnfitrion] = useState('')
   const [filtroJugador, setFiltroJugador] = useState('')
-  const [medio, setMedio] = useState<MedioPago | null>(null)
+  const [medio, setMedio] = useState<FormaPago | null>(null)
   const [tried, setTried] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -68,6 +97,7 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
   // The system detects a jugador of the club (S7); a free jugador never sees money (S46).
   const esJugador = !!persona?.registrado && persona.es_jugador
   const jugadorGratis = esJugador && Number(evento.precio_jugador) === 0
+  const pagaDespues = !jugadorGratis && medio === 'despues'
 
   // Only jugadores without a companion yet can bring this person (D3).
   const jugadores = inscripciones.filter(
@@ -127,7 +157,7 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
     try {
       const nueva = await agregarInvitado(evento.id, {
         dni: persona.dni || dni,
-        ...(!jugadorGratis && medio && { medio }),
+        ...(!jugadorGratis && medio && (medio === 'despues' ? { paga_despues: true } : { medio })),
         ...(!persona.registrado && { nombre: nombre.trim() }),
         ...(!esJugador && esAcompanante && anfitrion && { invitado_por: anfitrion }),
       })
@@ -254,16 +284,9 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
 
       {puedeAgregar && esJugador && !jugadorGratis && (
         <>
-          <fieldset>
-            <legend className={labelCls}>¿Cómo paga?</legend>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Cómo paga?">
-              {MEDIOS.map(m => (
-                <Choice key={m.id} active={medio === m.id} onClick={() => setMedio(m.id)} icon={m.icon} label={m.label} />
-              ))}
-            </div>
-            {tried && errors.medio && <p className={fieldErrorCls}>{errors.medio}</p>}
-          </fieldset>
+          <FormaPagoFieldset value={medio} onChange={setMedio} error={tried ? errors.medio : ''} />
           <p className="rounded-xl bg-slate-50 p-3 text-sm font-bold text-slate-700 dark:bg-slate-900/40 dark:text-slate-200">{precioTexto}</p>
+          {pagaDespues && <PagaDespuesNota />}
         </>
       )}
 
@@ -329,23 +352,16 @@ export default function AgregarInvitadoModal({ evento, inscripciones, onAdded, o
             </div>
           )}
 
-          <fieldset>
-            <legend className={labelCls}>¿Cómo paga?</legend>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="¿Cómo paga?">
-              {MEDIOS.map(m => (
-                <Choice key={m.id} active={medio === m.id} onClick={() => setMedio(m.id)} icon={m.icon} label={m.label} />
-              ))}
-            </div>
-            {tried && errors.medio && <p className={fieldErrorCls}>{errors.medio}</p>}
-          </fieldset>
+          <FormaPagoFieldset value={medio} onChange={setMedio} error={tried ? errors.medio : ''} />
 
           <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-900/40 dark:text-slate-200">
             <p className="font-bold">{precioTexto}</p>
-            <p>Queda pagada y con QR: seguridad ya la puede escanear.</p>
+            {!pagaDespues && <p>Queda pagada y con QR: seguridad ya la puede escanear.</p>}
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Podés agregar aunque se haya llegado al máximo o las inscripciones estén pausadas.
             </p>
           </div>
+          {pagaDespues && <PagaDespuesNota />}
         </>
       )}
 
